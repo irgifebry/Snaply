@@ -21,8 +21,8 @@ test('gallery lists all templates and reports selection', async () => {
 test('preview shows filled photos and empty placeholders per slot', () => {
   render(<TemplatePreview template={strip3} photos={['data:image/png;base64,x', null, null]} />);
   expect(screen.getByRole('img', { name: 'Foto 1' })).toBeInTheDocument();
-  expect(screen.getByLabelText('Slot kosong 2')).toBeInTheDocument();
-  expect(screen.getByLabelText('Slot kosong 3')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Slot kosong 2' })).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Slot kosong 3' })).toBeInTheDocument();
 });
 
 test('stage starts only from ready+live, stops during countdown, retries on error', async () => {
@@ -40,7 +40,8 @@ test('stage starts only from ready+live, stops during countdown, retries on erro
       session={{ phase: 'countdown', slotIndex: 0, secondsLeft: 2 }} flashKey={0}
       onStart={onStart} onStop={onStop} onRetry={onRetry} />,
   );
-  expect(screen.getByText('2')).toBeInTheDocument();
+  // Screen-reader text node plus the aria-hidden decorative pop layer.
+  expect(screen.getAllByText('2')).toHaveLength(2);
   await userEvent.click(screen.getByRole('button', { name: 'Berhenti' }));
   expect(onStop).toHaveBeenCalledTimes(1);
 
@@ -51,6 +52,78 @@ test('stage starts only from ready+live, stops during countdown, retries on erro
   expect(screen.queryByRole('button', { name: 'Mulai Foto' })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: 'Coba Lagi' }));
   expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
+test('countdown live-region text node identity is stable across seconds changes', () => {
+  const ref = { current: null } as RefObject<HTMLVideoElement | null>;
+  const noop = () => {};
+  const { container, rerender } = render(
+    <CameraStage videoRef={ref} cameraStatus="live" errorText={null} template={strip3}
+      session={{ phase: 'countdown', slotIndex: 0, secondsLeft: 3 }} flashKey={0}
+      onStart={noop} onStop={noop} onRetry={noop} />,
+  );
+  const liveRegion = container.querySelector('[aria-live="polite"]')!;
+  const liveSpan = liveRegion.querySelector('span:not([aria-hidden="true"])')!;
+  const liveTextNode = liveSpan.firstChild;
+  const decorativeBefore = liveRegion.querySelector('span[aria-hidden="true"]');
+  expect(liveSpan.textContent).toBe('3');
+
+  rerender(
+    <CameraStage videoRef={ref} cameraStatus="live" errorText={null} template={strip3}
+      session={{ phase: 'countdown', slotIndex: 0, secondsLeft: 2 }} flashKey={0}
+      onStart={noop} onStop={noop} onRetry={noop} />,
+  );
+
+  const liveSpanAfter = liveRegion.querySelector('span:not([aria-hidden="true"])')!;
+  expect(liveSpanAfter).toBe(liveSpan);
+  expect(liveSpanAfter.firstChild).toBe(liveTextNode);
+  expect(liveSpanAfter.textContent).toBe('2');
+  // The decorative pop layer remounts so its animation restarts.
+  expect(liveRegion.querySelector('span[aria-hidden="true"]')).not.toBe(decorativeBefore);
+});
+
+test('stage moves focus to Berhenti only on the ready to first-countdown transition', () => {
+  const noop = () => {};
+  const ref = { current: null } as RefObject<HTMLVideoElement | null>;
+  const { rerender } = render(
+    <CameraStage videoRef={ref} cameraStatus="live" errorText={null} template={strip3}
+      session={{ phase: 'ready' }} flashKey={0} onStart={noop} onStop={noop} onRetry={noop} />,
+  );
+  rerender(
+    <CameraStage videoRef={ref} cameraStatus="live" errorText={null} template={strip3}
+      session={{ phase: 'countdown', slotIndex: 0, secondsLeft: 3 }} flashKey={0}
+      onStart={noop} onStop={noop} onRetry={noop} />,
+  );
+  const stop = screen.getByRole('button', { name: 'Berhenti' });
+  expect(document.activeElement).toBe(stop);
+
+  // Later slots must not steal focus again.
+  (document.activeElement as HTMLElement).blur();
+  rerender(
+    <CameraStage videoRef={ref} cameraStatus="live" errorText={null} template={strip3}
+      session={{ phase: 'countdown', slotIndex: 1, secondsLeft: 3 }} flashKey={0}
+      onStart={noop} onStop={noop} onRetry={noop} />,
+  );
+  expect(document.activeElement).not.toBe(stop);
+});
+
+test('result panel moves focus to Simpan Foto when done actions first appear', () => {
+  const noop = () => {};
+  const { rerender } = render(
+    <ResultPanel template={strip3} photos={[null, null, null]} downloading={false} />,
+  );
+  rerender(
+    <ResultPanel template={strip3} photos={['a', 'b', 'c']} onDownload={noop} onRetake={noop} downloading={false} />,
+  );
+  const save = screen.getByRole('button', { name: 'Simpan Foto' });
+  expect(document.activeElement).toBe(save);
+
+  // Rerenders after the actions appeared must not refocus.
+  (document.activeElement as HTMLElement).blur();
+  rerender(
+    <ResultPanel template={strip3} photos={['a', 'b', 'c']} onDownload={noop} onRetake={noop} downloading={true} />,
+  );
+  expect(document.activeElement).not.toBe(save);
 });
 
 test('result panel wires download and retake actions', async () => {

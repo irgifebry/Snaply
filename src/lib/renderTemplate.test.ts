@@ -1,4 +1,4 @@
-import { renderTemplate, exportFilename } from './renderTemplate';
+import { renderTemplate, exportFilename, downloadBlob } from './renderTemplate';
 import { templates } from '../data/templates';
 import { STICKER_PATHS } from './stickers';
 
@@ -135,6 +135,33 @@ test('every sticker kind has a path', () => {
     expect(STICKER_PATHS[kind].endsWith('Z')).toBe(true);
     // Single path: exactly one moveto.
     expect(STICKER_PATHS[kind].match(/M/g)).toHaveLength(1);
+  }
+});
+
+test('downloadBlob defers revoking the object URL until 1000ms after click', () => {
+  vi.useFakeTimers();
+  const createObjectURL = vi.fn(() => 'blob:snaply-test');
+  const revokeObjectURL = vi.fn();
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = createObjectURL;
+  URL.revokeObjectURL = revokeObjectURL;
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    downloadBlob(new Blob(['x']), 'snaply.png');
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(999);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:snaply-test');
+  } finally {
+    clickSpy.mockRestore();
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+    vi.useRealTimers();
   }
 });
 

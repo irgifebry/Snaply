@@ -9,9 +9,14 @@ import {
 export function useCaptureSession({
   photoCount,
   onCapture,
+  onAbort,
 }: {
   photoCount: number;
   onCapture: () => Promise<CapturedPhoto | null> | CapturedPhoto | null;
+  // Called when a capture aborts the session (camera not ready / capture
+  // failed). Not called for a user-initiated stop: the generation check below
+  // discards in-flight captures after stop/reset.
+  onAbort?: () => void;
 }): {
   state: SessionState;
   photos: CapturedPhoto[];
@@ -27,6 +32,8 @@ export function useCaptureSession({
   const captureGuardRef = useRef<string | null>(null);
   const onCaptureRef = useRef(onCapture);
   onCaptureRef.current = onCapture;
+  const onAbortRef = useRef(onAbort);
+  onAbortRef.current = onAbort;
   const photoCountRef = useRef(photoCount);
   photoCountRef.current = photoCount;
 
@@ -98,6 +105,7 @@ export function useCaptureSession({
         generationRef.current += 1;
         setPhotos([]);
         dispatch({ type: 'RESET' });
+        onAbortRef.current?.();
         return;
       }
       setPhotos((prev) => [...prev, photo].slice(0, photoCountRef.current));

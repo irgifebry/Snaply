@@ -56,6 +56,7 @@ export function TemplatePreview({ template, photos }: TemplatePreviewProps) {
             ) : (
               <div
                 className="template-slot-placeholder"
+                role="img"
                 aria-label={`Slot kosong ${i + 1}`}
               />
             )}

@@ -29,8 +29,14 @@ function App() {
 
   const { videoRef, status, errorText, retry } = useCamera();
 
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [captureMessage, setCaptureMessage] = useState<string | null>(null);
+
   const session = useCaptureSession({
     photoCount: selected.photoCount,
+    onAbort: () => {
+      setCaptureMessage('Kamera tidak siap, sesi dibatalkan. Coba lagi ya.');
+    },
     onCapture: async () => {
       try {
         const video = videoRef.current;
@@ -51,12 +57,23 @@ function App() {
   const [downloading, setDownloading] = useState(false);
 
   const handleSelectTemplate = (id: string) => {
+    if (id === selectedTemplateId) {
+      return;
+    }
     setSelectedTemplateId(id);
+    setDownloadError(null);
+    setCaptureMessage(null);
     session.reset();
+  };
+
+  const handleStart = () => {
+    setCaptureMessage(null);
+    session.start();
   };
 
   const handleDownload = async () => {
     setDownloading(true);
+    setDownloadError(null);
     try {
       const renderPhotos: RenderPhoto[] = [];
       for (const photo of session.photos) {
@@ -65,14 +82,18 @@ function App() {
       }
       const blob = await exportTemplatePng(selected, renderPhotos);
       downloadBlob(blob, exportFilename(selected.id));
-    } catch {
-      // Silent abort: a failed image load (or export) leaves the booth usable.
+      setDownloadError(null);
+    } catch (error) {
+      console.error(error);
+      setDownloadError('Gagal menyimpan foto. Coba lagi ya.');
     } finally {
       setDownloading(false);
     }
   };
 
   const handleRetake = () => {
+    setDownloadError(null);
+    setCaptureMessage(null);
     session.reset();
   };
 
@@ -102,7 +123,7 @@ function App() {
           template={selected}
           session={session.state}
           flashKey={session.flashKey}
-          onStart={session.start}
+          onStart={handleStart}
           onStop={session.stop}
           onRetry={retry}
         />
@@ -110,6 +131,8 @@ function App() {
           template={selected}
           photos={previewPhotos}
           downloading={downloading}
+          downloadError={downloadError}
+          captureMessage={captureMessage}
           onDownload={isDone ? handleDownload : undefined}
           onRetake={isDone ? handleRetake : undefined}
         />

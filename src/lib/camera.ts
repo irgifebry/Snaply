@@ -4,7 +4,30 @@ export interface CapturedPhoto {
   height: number;
 }
 
+export const INSECURE_CONTEXT_ERROR_NAME = 'InsecureContextError';
+
+export const INSECURE_CONTEXT_MESSAGE =
+  'Kamera hanya bisa dibuka di halaman yang aman. Buka Snaply lewat localhost atau HTTPS (bukan file langsung), izinkan akses kamera, lalu tekan "Coba Lagi".';
+
+function insecureContextError(): Error {
+  const error = new Error(INSECURE_CONTEXT_MESSAGE);
+  error.name = INSECURE_CONTEXT_ERROR_NAME;
+  return error;
+}
+
 export async function startCamera(devices?: MediaDevices): Promise<MediaStream> {
+  // Only the default-devices path is guarded: injected devices (tests, custom
+  // embeddings) are the caller's responsibility. In a non-secure context
+  // `navigator.mediaDevices` is undefined and requesting it would fall into
+  // the generic permission branch — a dead end for "open the file directly".
+  if (!devices) {
+    const mediaDevices =
+      typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    const insecure = typeof window !== 'undefined' && window.isSecureContext === false;
+    if (!mediaDevices?.getUserMedia || insecure) {
+      throw insecureContextError();
+    }
+  }
   const mediaDevices = devices ?? navigator.mediaDevices;
   return mediaDevices.getUserMedia({
     video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
@@ -50,6 +73,10 @@ export function cameraErrorText(error: unknown): string {
     error !== null && typeof error === 'object' && 'name' in error
       ? String((error as { name: unknown }).name)
       : undefined;
+
+  if (name === INSECURE_CONTEXT_ERROR_NAME) {
+    return INSECURE_CONTEXT_MESSAGE;
+  }
 
   if (name === 'NotAllowedError') {
     return 'Izin kamera ditolak. Izinkan kamera di browser. Izinkan akses kamera lalu tekan "Coba Lagi".';

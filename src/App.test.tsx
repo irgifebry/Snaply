@@ -97,6 +97,7 @@ test('aborts without calling capturePhoto when the video is not ready', async ()
   expect(mocks.capturePhoto.mock.calls.length).toBe(callsBefore);
   expect(screen.queryByRole('img', { name: 'Foto 1' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Mulai Foto' })).toBeEnabled();
+  expect(screen.getByText(/Kamera tidak siap, sesi dibatalkan/)).toBeInTheDocument();
   videoStub.width = 1280;
   videoStub.readyState = 2;
   vi.useRealTimers();
@@ -122,6 +123,99 @@ test('aborts cleanly instead of rejecting when capturePhoto throws', async () =>
   expect(screen.queryByRole('img', { name: 'Foto 1' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Mulai Foto' })).toBeEnabled();
   vi.useRealTimers();
+});
+
+async function flushAsyncTurns() {
+  for (let i = 0; i < 10; i += 1) {
+    await act(async () => {});
+  }
+}
+
+async function completePolaroidSession() {
+  installVideoStubs();
+  videoStub.width = 1280;
+  videoStub.readyState = 2;
+  mocks.capturePhoto.mockReturnValue({
+    dataUrl: 'data:image/png;base64,shot', width: 1280, height: 960,
+  });
+  mocks.exportTemplatePng.mockResolvedValue(new Blob(['x']));
+  mocks.downloadBlob.mockImplementation(() => {});
+  vi.stubGlobal('Image', class {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(_v: string) { queueMicrotask(() => this.onload?.()); }
+  });
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /Polaroid/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mulai Foto' }));
+  for (let i = 0; i < 3; i += 1) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+  }
+  expect(screen.getByRole('button', { name: 'Simpan Foto' })).toBeInTheDocument();
+}
+
+test('download failure shows an alert and a successful retry clears it', async () => {
+  vi.useFakeTimers();
+  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    await completePolaroidSession();
+    const failure = new Error('export boom');
+    mocks.exportTemplatePng.mockRejectedValueOnce(failure);
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Foto' }));
+    await flushAsyncTurns();
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Gagal menyimpan foto/);
+    expect(consoleError).toHaveBeenCalledWith(failure);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Foto' }));
+    await flushAsyncTurns();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(mocks.downloadBlob).toHaveBeenCalledTimes(1);
+  } finally {
+    consoleError.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+test('clicking the already-selected template keeps the completed session', async () => {
+  vi.useFakeTimers();
+  try {
+    await completePolaroidSession();
+    fireEvent.click(screen.getByRole('button', { name: /Polaroid/ }));
+    expect(screen.getByRole('button', { name: 'Simpan Foto' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Foto 1' })).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('pressing Berhenti does not show the capture-abort message', async () => {
+  vi.useFakeTimers();
+  try {
+    installVideoStubs();
+    videoStub.width = 1280;
+    videoStub.readyState = 2;
+    mocks.capturePhoto.mockReturnValue({
+      dataUrl: 'data:image/png;base64,shot', width: 1280, height: 960,
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mulai Foto' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Berhenti' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(
+      screen.queryByText(/Kamera tidak siap, sesi dibatalkan/),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mulai Foto' })).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('template gallery is present and start is available with a live camera mock', async () => {

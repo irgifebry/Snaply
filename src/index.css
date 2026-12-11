@@ -58,6 +58,18 @@ body {
   border-radius: 999px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 :focus-visible {
   outline: 3px solid var(--cherry-pop);
   outline-offset: 2px;
@@ -317,6 +329,13 @@ body {
   margin-inline: auto;
 }
 
+.result-message {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  color: var(--plum-ink);
+}
+
 .result-actions {
   display: flex;
   flex-wrap: wrap;
@@ -370,7 +389,16 @@ body {
   }
 
   .result-panel {
+    container-type: size;
     overflow-y: auto;
+  }
+
+  /* Cap the preview by panel height via the per-template aspect
+     (--canvas-aspect, set by ResultPanel) so tall templates (e.g. Strip 4)
+     shrink instead of pushing "Simpan Foto"/"Ambil Ulang" below the fold.
+     7rem reserves padding + gap + the actions row (+ one message line). */
+  .result-panel .template-preview {
+    width: min(100%, 14rem, calc((100cqh - 7rem) * var(--canvas-aspect, 1)));
   }
 
   .result-panel > * {

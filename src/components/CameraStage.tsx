@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { TemplateDefinition } from '../types/template';
 import type { SessionState } from '../lib/sessionMachine';
 
@@ -36,6 +36,24 @@ export function CameraStage({
   const slotAspect = slot
     ? (slot.width * template.canvas.width) / (slot.height * template.canvas.height)
     : 4 / 3;
+
+  // Keyboard focus: "Mulai Foto" unmounts when the countdown starts, which
+  // would drop focus to <body>. Move it to "Berhenti" on the
+  // ready -> countdown(slot 0) transition only (not on later slots).
+  const stopButtonRef = useRef<HTMLButtonElement | null>(null);
+  const prevPhaseRef = useRef(session.phase);
+  const countdownSlotIndex =
+    session.phase === 'countdown' ? session.slotIndex : undefined;
+  useEffect(() => {
+    if (
+      prevPhaseRef.current === 'ready' &&
+      session.phase === 'countdown' &&
+      countdownSlotIndex === 0
+    ) {
+      stopButtonRef.current?.focus();
+    }
+    prevPhaseRef.current = session.phase;
+  }, [session.phase, countdownSlotIndex]);
 
   return (
     <div className="panel camera-stage-panel">
@@ -80,7 +98,15 @@ export function CameraStage({
 
         {session.phase === 'countdown' && (
           <div className="camera-countdown" aria-live="polite">
-            <span key={session.secondsLeft} className="camera-countdown-number">
+            {/* Stable text node: React updates the text in place each second
+                so screen readers announce the change without a remount.
+                The visible pop animation lives on the decorative layer. */}
+            <span className="sr-only">{session.secondsLeft}</span>
+            <span
+              key={session.secondsLeft}
+              className="camera-countdown-number"
+              aria-hidden="true"
+            >
               {session.secondsLeft}
             </span>
           </div>
@@ -101,7 +127,12 @@ export function CameraStage({
           </button>
         )}
         {(session.phase === 'countdown' || session.phase === 'capturing') && (
-          <button type="button" className="booth-button" onClick={onStop}>
+          <button
+            type="button"
+            ref={stopButtonRef}
+            className="booth-button"
+            onClick={onStop}
+          >
             Berhenti
           </button>
         )}
