@@ -16,12 +16,18 @@ function stripSlots(count: number, firstY: number, height: number, step: number)
 const STRIP_STICKER_KINDS: StickerKind[] = ['heart', 'sparkle', 'star', 'flower'];
 const STRIP_STICKER_ROTATIONS = [-12, 10, -8, 14];
 
-function stripStickers(slots: SlotDef[], accent: string): StickerDef[] {
+function stripStickers(slots: SlotDef[], accent: string, canvasAspect: number): StickerDef[] {
+  const size = 0.06;
+  // Sticker height in canvas-height units: size is relative to canvas
+  // width, so convert via the canvas aspect (width / height).
+  const stickerHeight = size * canvasAspect;
   return slots.map((slot, i) => ({
     kind: STRIP_STICKER_KINDS[i % STRIP_STICKER_KINDS.length],
-    x: i % 2 === 0 ? 0.035 : 0.905,
-    y: slot.y + slot.height / 2,
-    size: 0.06,
+    // x/y are the top-left of the bounding box; keep the box fully inside
+    // the 0.07 side margins (slots span x 0.07-0.93).
+    x: i % 2 === 0 ? 0.005 : 0.935,
+    y: slot.y + slot.height / 2 - stickerHeight / 2,
+    size,
     rotation: STRIP_STICKER_ROTATIONS[i % STRIP_STICKER_ROTATIONS.length],
     color: i % 2 === 0 ? accent : WHITE,
   }));
@@ -40,7 +46,7 @@ export const templates: TemplateDefinition[] = [
     accent: '#FFF6E9',
     textColor: '#FFF6E9',
     slots: strip4Slots.map((s) => ({ ...s })),
-    stickers: stripStickers(strip4Slots, '#FFF6E9'),
+    stickers: stripStickers(strip4Slots, '#FFF6E9', 640 / 1920),
     footer: { text: 'snaply', style: 'handwritten', color: '#FFF6E9', sizeRatio: 0.055, y: 0.98 },
   },
   {
@@ -52,7 +58,7 @@ export const templates: TemplateDefinition[] = [
     accent: '#2D1B2E',
     textColor: '#2D1B2E',
     slots: strip4Slots.map((s) => ({ ...s })),
-    stickers: stripStickers(strip4Slots, '#2D1B2E'),
+    stickers: stripStickers(strip4Slots, '#2D1B2E', 640 / 1920),
     footer: { text: 'snaply', style: 'handwritten', color: '#2D1B2E', sizeRatio: 0.055, y: 0.98 },
   },
   {
@@ -64,7 +70,7 @@ export const templates: TemplateDefinition[] = [
     accent: '#2D1B2E',
     textColor: '#2D1B2E',
     slots: strip3Slots,
-    stickers: stripStickers(strip3Slots, '#2D1B2E'),
+    stickers: stripStickers(strip3Slots, '#2D1B2E', 640 / 1440),
     footer: { text: 'snaply', style: 'handwritten', color: '#2D1B2E', sizeRatio: 0.055, y: 0.97 },
   },
   {

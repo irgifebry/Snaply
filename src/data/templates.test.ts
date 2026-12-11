@@ -19,6 +19,37 @@ test('every template: photoCount matches slots and slots stay inside the canvas'
   }
 });
 
+test('every sticker box stays inside the canvas', () => {
+  for (const t of templates) {
+    const aspect = t.canvas.width / t.canvas.height;
+    for (const sticker of t.stickers) {
+      expect(sticker.x).toBeGreaterThanOrEqual(0);
+      expect(sticker.y).toBeGreaterThanOrEqual(0);
+      expect(sticker.x + sticker.size).toBeLessThanOrEqual(1.001);
+      expect(sticker.y + sticker.size * aspect).toBeLessThanOrEqual(1.001);
+    }
+  }
+});
+
+test('strip stickers never overlap a photo slot', () => {
+  const strips = templates.filter((t) => t.id.startsWith('strip-'));
+  expect(strips).toHaveLength(3);
+  for (const t of strips) {
+    const aspect = t.canvas.width / t.canvas.height;
+    for (const sticker of t.stickers) {
+      const stickerHeight = sticker.size * aspect;
+      for (const slot of t.slots) {
+        const overlaps =
+          sticker.x < slot.x + slot.width &&
+          sticker.x + sticker.size > slot.x &&
+          sticker.y < slot.y + slot.height &&
+          sticker.y + stickerHeight > slot.y;
+        expect(overlaps).toBe(false);
+      }
+    }
+  }
+});
+
 test('definitions are plain JSON data (ready to become database rows)', () => {
   for (const t of templates) {
     expect(JSON.parse(JSON.stringify(t))).toEqual(t);

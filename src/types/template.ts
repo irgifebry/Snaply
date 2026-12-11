@@ -8,6 +8,9 @@ export interface SlotDef {
   radius: number;
 }
 
+// Anchor: `x`/`y` are the top-left corner of the sticker's bounding box
+// (x relative to canvas width, y relative to canvas height); `size` is
+// relative to canvas width; rotation is around the bounding-box center.
 export interface StickerDef {
   kind: StickerKind;
   x: number;
@@ -27,6 +30,8 @@ export interface TemplateDefinition {
   textColor: string;
   slots: SlotDef[];
   stickers: StickerDef[];
+  // `footer.y` is the vertical CENTER of the footer text line
+  // (relative to canvas height), unlike stickers whose y is a top edge.
   footer: {
     text: string;
     style: 'handwritten' | 'display';
