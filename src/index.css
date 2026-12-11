@@ -19,15 +19,33 @@ body {
 .booth {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr) 19rem;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: 1rem;
   align-items: start;
   box-sizing: border-box;
 }
 
+.booth-grid {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 19rem;
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+
+.booth-header p {
+  margin: 0.35rem 0 0;
+  font-weight: 600;
+}
+
+.booth-note {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+}
+
 .booth h1 {
-  grid-column: 1 / -1;
   width: fit-content;
   margin: 0;
   font-family: 'Baloo 2', Nunito, system-ui, sans-serif;
@@ -108,6 +126,8 @@ body {
   width: 100%;
   height: 100%;
   background: rgba(255, 246, 233, 0.45);
+  /* Cream templates (e.g. Polaroid) would otherwise hide the empty slot. */
+  box-shadow: inset 0 0 0 2px rgba(45, 27, 46, 0.14);
 }
 
 .template-sticker {
@@ -307,7 +327,7 @@ body {
 /* Responsive booth layout */
 
 @media (max-width: 1020px) {
-  .booth {
+  .booth-grid {
     grid-template-columns: 1fr;
   }
 

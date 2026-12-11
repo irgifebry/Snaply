@@ -1,7 +1,122 @@
+import { useState } from 'react';
+import { templates } from './data/templates';
+import { useCamera } from './hooks/useCamera';
+import { useCaptureSession } from './hooks/useCaptureSession';
+import { capturePhoto } from './lib/camera';
+import {
+  downloadBlob,
+  exportFilename,
+  exportTemplatePng,
+  type RenderPhoto,
+} from './lib/renderTemplate';
+import { TemplateGallery } from './components/TemplateGallery';
+import { CameraStage } from './components/CameraStage';
+import { ResultPanel } from './components/ResultPanel';
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to load captured photo'));
+    img.src = src;
+  });
+}
+
 function App() {
+  const [selectedTemplateId, setSelectedTemplateId] = useState(templates[0].id);
+  const selected =
+    templates.find((template) => template.id === selectedTemplateId) ?? templates[0];
+
+  const { videoRef, status, errorText, retry } = useCamera();
+
+  const session = useCaptureSession({
+    photoCount: selected.photoCount,
+    onCapture: async () => {
+      try {
+        const video = videoRef.current;
+        if (!video || video.videoWidth === 0 || video.readyState < 2) {
+          return null;
+        }
+        const shot = capturePhoto(video);
+        if (!shot) {
+          return null;
+        }
+        return { ...shot };
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  const [downloading, setDownloading] = useState(false);
+
+  const handleSelectTemplate = (id: string) => {
+    setSelectedTemplateId(id);
+    session.reset();
+  };
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const renderPhotos: RenderPhoto[] = [];
+      for (const photo of session.photos) {
+        const img = await loadImage(photo.dataUrl);
+        renderPhotos.push({ source: img, width: photo.width, height: photo.height });
+      }
+      const blob = await exportTemplatePng(selected, renderPhotos);
+      downloadBlob(blob, exportFilename(selected.id));
+    } catch {
+      // Silent abort: a failed image load (or export) leaves the booth usable.
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleRetake = () => {
+    session.reset();
+  };
+
+  const previewPhotos: (string | null)[] = Array.from(
+    { length: selected.photoCount },
+    (_, i) => session.photos[i]?.dataUrl ?? null,
+  );
+
+  const isDone = session.state.phase === 'done';
+
   return (
     <main className="booth">
-      <h1>Snaply</h1>
+      <header className="booth-header">
+        <h1>Snaply</h1>
+        <p>Photobooth laptop buat foto bareng teman.</p>
+      </header>
+      <div className="booth-grid">
+        <TemplateGallery
+          templates={templates}
+          selectedId={selected.id}
+          onSelect={handleSelectTemplate}
+        />
+        <CameraStage
+          videoRef={videoRef}
+          cameraStatus={status}
+          errorText={errorText}
+          template={selected}
+          session={session.state}
+          flashKey={session.flashKey}
+          onStart={session.start}
+          onStop={session.stop}
+          onRetry={retry}
+        />
+        <ResultPanel
+          template={selected}
+          photos={previewPhotos}
+          downloading={downloading}
+          onDownload={isDone ? handleDownload : undefined}
+          onRetake={isDone ? handleRetake : undefined}
+        />
+      </div>
+      <p className="booth-note">
+        Foto tidak dikirim ke mana-mana — semua diproses di laptopmu.
+      </p>
     </main>
   );
 }
