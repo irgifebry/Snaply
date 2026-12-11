@@ -1,0 +1,23 @@
+:root {
+  --plum-ink: #2D1B2E;
+  --cherry-pop: #FF4E7A;
+  --booth-pink: #FFC9D9;
+  --paper-cream: #FFF6E9;
+  --mint-soda: #7EDCC3;
+  --lavender-haze: #C4B5FD;
+  --butter: #FFD166;
+}
+
+body {
+  margin: 0;
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+.booth {
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 3px solid var(--cherry-pop);
+  outline-offset: 2px;
+}
