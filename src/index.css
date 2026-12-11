@@ -326,6 +326,58 @@ body {
 
 /* Responsive booth layout */
 
+/* One-screen laptop layout: the booth is exactly the viewport height and
+   the side columns scroll internally instead of stretching the page. */
+@media (min-width: 1021px) {
+  .booth {
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: stretch;
+  }
+
+  .booth-grid {
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .template-gallery,
+  .camera-stage-panel,
+  .result-panel {
+    min-height: 0;
+    box-sizing: border-box;
+  }
+
+  .template-gallery {
+    overflow-y: auto;
+  }
+
+  /* Size the stage by the panel height (minus controls + margin) so the
+     4:3 stage and its controls always fit without scrolling. */
+  .camera-stage-panel {
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .camera-stage-panel > * {
+    flex-shrink: 0;
+  }
+
+  .camera-stage {
+    width: min(100%, calc((100cqh - 4.5rem) * 4 / 3));
+    margin-inline: auto;
+  }
+
+  .result-panel {
+    overflow-y: auto;
+  }
+
+  .result-panel > * {
+    flex-shrink: 0;
+  }
+}
+
 @media (max-width: 1020px) {
   .booth-grid {
     grid-template-columns: 1fr;
